@@ -1,0 +1,243 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newsroom Brain</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#10131b;color:#f4f5f8;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:24px;margin:8px 0}
+h2{font-size:18px}
+small,.muted{color:#aab0bf}
+button,select{background:#252b3a;color:white;border:1px solid #42495b;border-radius:9px;padding:10px;cursor:pointer}
+button.active{background:#635bdb}
+nav,.chips,.brains{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.panel,.story{background:#1b202c;border:1px solid #303747;border-radius:14px;padding:15px;margin:12px 0}
+.story h3{font-size:17px;line-height:1.4}
+.score{font-size:25px;font-weight:bold}
+.green{color:#42d392}.amber{color:#ffbd55}.red{color:#ff7272}
+.tag{font-size:12px;padding:5px 8px;border-radius:20px;background:#303747}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+textarea{width:100%;min-height:120px;background:#111722;color:white;border:1px solid #42495b;padding:10px;border-radius:8px}
+a{color:#9ca7ff}
+.hidden{display:none}
+body.light{background:#f2f4f8;color:#171b25}
+body.light .panel,body.light .story{background:white;border-color:#ddd}
+body.light button,body.light select{background:#e8eaf1;color:#171b25}
+body.light textarea{background:white;color:#171b25}
+.stat{display:inline-block;margin:8px 12px 8px 0}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>🧠 Newsroom Brain</h1><small>Hindi News Research & Reel Studio</small></div>
+ <button onclick="toggleTheme()">☀️ / 🌙</button>
+</header>
+
+<div class="chips" id="pages">
+ <button class="active" onclick="setPage('all',this)">All Pages</button>
+ <button onclick="setPage('@desi_khabar',this)">@desi_khabar</button>
+ <button onclick="setPage('@tech_samachar',this)">@tech_samachar</button>
+ <button onclick="setPage('@cricket_buzz',this)">@cricket_buzz</button>
+</div>
+
+<div class="panel">
+ <b>Topic Category</b><br><br>
+ <select id="category">
+  <option value="all">All Topics</option>
+  <option value="politics">Politics</option>
+  <option value="technology">Technology</option>
+  <option value="cricket">Cricket</option>
+ </select>
+ <button onclick="loadStories()">🔄 Refresh News</button>
+ <p class="muted">News updates are cached for 30 minutes.</p>
+</div>
+
+<div class="brains">
+ <span class="tag">Main Brain</span>
+ <span class="tag">Research Brain</span>
+ <span class="tag">Script Brain</span>
+ <span class="tag">Memory Brain</span>
+ <span class="tag">Quality Brain</span>
+</div>
+
+<nav>
+ <button class="active" onclick="showTab('news',this)">News Feed</button>
+ <button onclick="showTab('history',this)">Memory / History</button>
+ <button onclick="showTab('analytics',this)">Analytics</button>
+</nav>
+
+<div id="news">
+ <h2>Today's Newsroom</h2>
+ <div id="message" class="muted">News लोड हो रही हैं...</div>
+ <div id="stories"></div>
+</div>
+
+<div id="history" class="hidden">
+ <h2>Memory & History</h2>
+ <div id="historyList"></div>
+</div>
+
+<div id="analytics" class="hidden">
+ <h2>Weekly Analytics</h2>
+ <div class="panel">
+  <div class="stat">Approved: <b id="approved">0</b></div>
+  <div class="stat">Held: <b id="held">0</b></div>
+  <div class="stat">Average Score: <b id="average">0</b></div>
+ </div>
+ <p class="muted">आंकड़े सेव की गई कहानियों पर आधारित हैं।</p>
+</div>
+
+<script>
+let allStories=[];
+let currentPage='all';
+
+function toggleTheme(){
+ document.body.classList.toggle('light');
+ localStorage.setItem('newsroomTheme',
+  document.body.classList.contains('light')?'light':'dark');
+}
+if(localStorage.getItem('newsroomTheme')==='light'){
+ document.body.classList.add('light');
+}
+
+function setPage(page,btn){
+ currentPage=page;
+ document.querySelectorAll('#pages button').forEach(b=>b.classList.remove('active'));
+ btn.classList.add('active');
+ renderStories();
+}
+
+function showTab(tab,btn){
+ ['news','history','analytics'].forEach(id=>{
+  document.getElementById(id).classList.toggle('hidden',id!==tab);
+ });
+ document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+ btn.classList.add('active');
+ if(tab==='history') loadHistory();
+ if(tab==='analytics') loadAnalytics();
+}
+
+function scoreClass(score){
+ return score>=75?'green':score>=50?'amber':'red';
+}
+
+function renderStories(){
+ const box=document.getElementById('stories');
+ box.innerHTML='';
+ let list=allStories;
+ if(currentPage!=='all'){
+  const pageCategory=currentPage==='@desi_khabar'?'politics':
+   currentPage==='@tech_samachar'?'technology':'cricket';
+  list=list.filter(s=>(s.category||'').toLowerCase().includes(pageCategory));
+ }
+ const category=document.getElementById('category').value;
+ if(category!=='all'){
+  list=list.filter(s=>(s.category||'').toLowerCase().includes(category));
+ }
+ if(!list.length){
+  box.innerHTML='<p class="muted">इस चयन में कोई खबर नहीं मिली।</p>';
+  return;
+ }
+ list.forEach((s,i)=>{
+  const reasons=(s.reasons||[]).map(r=>'<li>'+escapeHTML(r)+'</li>').join('');
+  const lines=(s.script||'').split('\n').map(escapeHTML).join('<br>');
+  const card=document.createElement('div');
+  card.className='story';
+  card.innerHTML=`
+   <div class="actions">
+    <span class="tag">${escapeHTML(s.category||'News')}</span>
+    <span class="tag">${s.verdict==='MAKE'?'MAKE':'SKIP'}</span>
+   </div>
+   <h3>${escapeHTML(s.title||'')}</h3>
+   <p class="muted">${escapeHTML(s.source||'')}</p>
+   <div class="score ${scoreClass(Number(s.score)||0)}">${Number(s.score)||0}/100</div>
+   <p>${escapeHTML(s.why||'')}</p>
+   <b>दो कारण:</b><ul>${reasons}</ul>
+   <b>चार लाइन Reel Script:</b><p>${lines}</p>
+   <p><a href="${safeURL(s.url)}" target="_blank" rel="noopener">मूल खबर पढ़ें ↗</a></p>
+   <div class="actions">
+    <button onclick="saveStory(${i},'approved')">✓ Approve</button>
+    <button onclick="saveStory(${i},'held')">Hold</button>
+   </div>`;
+  box.appendChild(card);
+ });
+}
+
+function escapeHTML(value){
+ return String(value??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+function safeURL(value){
+ try{
+  const u=new URL(value);
+  return ['http:','https:'].includes(u.protocol)?escapeHTML(u.href):'#';
+ }catch(e){return '#';}
+}
+
+async function loadStories(){
+ const msg=document.getElementById('message');
+ msg.textContent='खबरें और AI विश्लेषण लोड हो रहा है...';
+ try{
+  const response=await fetch('/api/stories');
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||'खबरें लोड नहीं हुईं');
+  allStories=data.stories||[];
+  msg.textContent=allStories.length+' खबरें मिलीं।';
+  renderStories();
+ }catch(e){
+  msg.textContent='समस्या: '+e.message;
+ }
+}
+
+async function saveStory(index,status){
+ const s=allStories[index];
+ try{
+  const response=await fetch('/api/action',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...s,status})
+  });
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||'Save नहीं हुआ');
+  alert(status==='approved'?'खबर Approved हुई।':'खबर Hold हुई।');
+ }catch(e){alert(e.message);}
+}
+
+async function loadHistory(){
+ const box=document.getElementById('historyList');
+ box.textContent='History लोड हो रही है...';
+ try{
+  const r=await fetch('/api/history');
+  const d=await r.json();
+  box.innerHTML='';
+  (d.history||[]).forEach(s=>{
+   const div=document.createElement('div');
+   div.className='story';
+   div.innerHTML='<b>'+escapeHTML(s.title)+'</b><p>'+escapeHTML(s.status)+'</p>';
+   box.appendChild(div);
+  });
+  if(!d.history?.length) box.textContent='अभी कोई History नहीं है।';
+ }catch(e){box.textContent='History लोड नहीं हुई।';}
+}
+
+async function loadAnalytics(){
+ try{
+  const r=await fetch('/api/analytics');
+  const d=await r.json();
+  document.getElementById('approved').textContent=d.approved||0;
+  document.getElementById('held').textContent=d.held||0;
+  document.getElementById('average').textContent=d.average_score||0;
+ }catch(e){}
+}
+
+document.getElementById('category').addEventListener('change',renderStories);
+loadStories();
+</script>
+</body>
+  </html>
+                                   
